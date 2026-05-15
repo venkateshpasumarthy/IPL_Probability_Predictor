@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IPL Win Probability Predictor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:      #1D9E75;
+      --green-light:#E1F5EE;
+      --green-dark: #0F6E56;
+      --orange:     #D85A30;
+      --orange-light:#FAECE7;
+      --orange-dark: #993C1D;
+      --bg:         #f4f5f7;
+      --card:       #ffffff;
+      --border:     #e2e4e9;
+      --text:       #1a1a2e;
+      --muted:      #6b7280;
+      --radius:     12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; }
+
+    /* Header */
+    .header { text-align: center; margin-bottom: 2rem; }
+    .header h1 {
+      font-size: 28px; font-weight: 700; letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--green), #0d7a5f);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header p { color: var(--muted); font-size: 15px; margin-top: 6px; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      margin-bottom: 1rem;
+    }
+
+    /* Grid */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+
+    /* Form elements */
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+    select {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fafafa;
+      color: var(--text);
+      font-size: 14px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    select:focus { outline: none; border-color: var(--green); }
+
+    /* Sliders */
+    .slider-group { margin-bottom: 14px; }
+    .slider-group label { font-size: 13px; color: var(--muted); font-weight: 500; display: block; margin-bottom: 6px; }
+    .slider-row { display: flex; align-items: center; gap: 12px; }
+    .slider-row input[type=range] {
+      flex: 1; height: 4px; accent-color: var(--green); cursor: pointer;
+    }
+    .slider-val {
+      font-size: 15px; font-weight: 600; min-width: 38px;
+      text-align: right; color: var(--text);
+    }
+
+    /* Metric boxes */
+    .metric {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .metric .m-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+    .metric .m-value { font-size: 20px; font-weight: 700; color: var(--text); }
+
+    /* Predict button */
+    .btn-predict {
+      width: 100%; padding: 14px;
+      background: var(--green);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      letter-spacing: 0.01em;
+    }
+    .btn-predict:hover  { background: var(--green-dark); }
+    .btn-predict:active { transform: scale(0.99); }
+    .btn-predict:disabled { background: #9ca3af; cursor: not-allowed; transform: none; }
+
+    /* Result section */
+    #result-card { display: none; }
+
+    .winner-badge {
+      text-align: center;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 1.25rem;
+    }
+    .badge-batting { background: var(--green-light); color: var(--green-dark); }
+    .badge-bowling { background: var(--orange-light); color: var(--orange-dark); }
+    .badge-neutral { background: #f1f5f9; color: var(--muted); }
+
+    .team-prob-row {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 8px;
+    }
+    .tp-name { font-size: 15px; font-weight: 600; }
+    .tp-pct  { font-size: 24px; font-weight: 700; }
+    .tp-bat  { color: var(--green); }
+    .tp-bowl { color: var(--orange); }
+
+    .prob-bar-track {
+      height: 14px; border-radius: 7px;
+      background: #f1f5f9;
+      overflow: hidden; display: flex;
+      margin-bottom: 1.25rem;
+    }
+    .prob-bar-bat  { height: 100%; background: var(--green);  transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+    .prob-bar-bowl { height: 100%; background: var(--orange); transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+
+    /* Error */
+    .error-box {
+      background: #fef2f2; border: 1px solid #fecaca;
+      color: #b91c1c; border-radius: 8px;
+      padding: 10px 14px; font-size: 13px;
+      margin-top: 10px; display: none;
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Steps guide */
+    .steps { list-style: none; counter-reset: steps; }
+    .steps li {
+      counter-increment: steps;
+      padding: 6px 0 6px 32px;
+      position: relative;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .steps li::before {
+      content: counter(steps);
+      position: absolute; left: 0; top: 4px;
+      width: 22px; height: 22px;
+      background: var(--green-light); color: var(--green-dark);
+      border-radius: 50%; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    @media (max-width: 520px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>IPL Win Probability</h1>
+    <p>Second innings live match state predictor</p>
+  </div>
+
+  <!-- Setup -->
+  <div class="card">
+    <div class="card-title">Match Setup</div>
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div class="field">
+        <label for="batting_team">Batting team</label>
+        <select id="batting_team">
+          {% for t in teams %}
+          <option value="{{ t }}" {% if t == 'Chennai Super Kings' %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="bowling_team">Bowling team</label>
+        <select id="bowling_team">
+          {% for t in teams %}
+          <option value="{{ t }}" {% if t == 'Mumbai Indians' %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="city">Venue city</label>
+      <select id="city">
+        {% for c in cities %}
+        <option value="{{ c }}" {% if c == 'Chennai' %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <!-- Match state -->
+  <div class="card">
+    <div class="card-title">Match State (2nd Innings)</div>
+
+    <div class="slider-group">
+      <label>Target to chase</label>
+      <div class="slider-row">
+        <input type="range" id="target" min="80" max="250" value="165" step="1" oninput="onSlider()">
+        <span class="slider-val" id="target_val">165</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="slider-group">
+        <label>Current score</label>
+        <div class="slider-row">
+          <input type="range" id="score" min="0" max="249" value="80" step="1" oninput="onSlider()">
+          <span class="slider-val" id="score_val">80</span>
+        </div>
+      </div>
+      <div class="slider-group">
+        <label>Wickets fallen</label>
+        <div class="slider-row">
+          <input type="range" id="wickets" min="0" max="9" value="2" step="1" oninput="onSlider()">
+          <span class="slider-val" id="wickets_val">2</span>
+        </div>
+      </div>
+      <div class="slider-group">
+        <label>Overs completed</label>
+        <div class="slider-row">
+          <input type="range" id="overs" min="0" max="19" value="10" step="1" oninput="onSlider()">
+          <span class="slider-val" id="overs_val">10</span>
+        </div>
+      </div>
+      <div class="slider-group">
+        <label>Ball in over (0–5)</label>
+        <div class="slider-row">
+          <input type="range" id="ball" min="0" max="5" value="0" step="1" oninput="onSlider()">
+          <span class="slider-val" id="ball_val">0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Metrics + Predict -->
+  <div class="card">
+    <div class="card-title">Derived features (model input)</div>
+    <div class="grid-4">
+      <div class="metric"><div class="m-label">Target left</div><div class="m-value" id="m_target_left">86</div></div>
+      <div class="metric"><div class="m-label">Balls left</div><div class="m-value" id="m_balls_left">60</div></div>
+      <div class="metric"><div class="m-label">CRR</div><div class="m-value" id="m_crr">4.80</div></div>
+      <div class="metric"><div class="m-label">RRR</div><div class="m-value" id="m_rrr">8.60</div></div>
+    </div>
+    <button class="btn-predict" id="predict_btn" onclick="predict()">Predict Win Probability</button>
+    <div class="error-box" id="error_box"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="card" id="result-card">
+    <div class="card-title">Win Probability</div>
+    <div class="winner-badge" id="winner_badge"></div>
+
+    <div class="team-prob-row">
+      <span class="tp-name" id="bat_name">Chennai Super Kings</span>
+      <span class="tp-pct tp-bat" id="bat_pct">—%</span>
+    </div>
+    <div class="prob-bar-track">
+      <div class="prob-bar-bat"  id="bar_bat"  style="width:50%"></div>
+      <div class="prob-bar-bowl" id="bar_bowl" style="width:50%"></div>
+    </div>
+    <div class="team-prob-row">
+      <span class="tp-name" id="bowl_name">Mumbai Indians</span>
+      <span class="tp-pct tp-bowl" id="bowl_pct">—%</span>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  function getState() {
+    const target  = +document.getElementById('target').value;
+    const score   = +document.getElementById('score').value;
+    const wickets = +document.getElementById('wickets').value;
+    const overs   = +document.getElementById('overs').value;
+    const ball    = +document.getElementById('ball').value;
+    const balls_done  = overs * 6 + ball;
+    const balls_left  = 120 - balls_done;
+    const target_left = (target + 1) - score;
+    const crr = balls_done > 0 ? (score * 6 / balls_done) : 0;
+    const rrr = balls_left > 0 ? (target_left * 6 / balls_left) : 99;
+    return {
+      batting_team: document.getElementById('batting_team').value,
+      bowling_team: document.getElementById('bowling_team').value,
+      city:         document.getElementById('city').value,
+      score, wickets_left: 10 - wickets, balls_left,
+      target_left, crr, rrr
+    };
+  }
+
+  function onSlider() {
+    ['target','score','wickets','overs','ball'].forEach(id => {
+      document.getElementById(id + '_val').textContent = document.getElementById(id).value;
+    });
+    const s = getState();
+    document.getElementById('m_target_left').textContent = Math.max(0, s.target_left);
+    document.getElementById('m_balls_left').textContent  = Math.max(0, s.balls_left);
+    document.getElementById('m_crr').textContent  = s.crr.toFixed(2);
+    document.getElementById('m_rrr').textContent  = s.rrr > 50 ? '—' : s.rrr.toFixed(2);
+  }
+  onSlider();
+
+  async function predict() {
+    const s   = getState();
+    const btn = document.getElementById('predict_btn');
+    const err = document.getElementById('error_box');
+    err.style.display = 'none';
+
+    if (s.batting_team === s.bowling_team) {
+      err.textContent = 'Batting and bowling teams must be different.';
+      err.style.display = 'block'; return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Predicting...';
+
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(s)
+      });
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || 'Server error');
+
+      const batProb  = data.batting_win_prob;
+      const bowlProb = data.bowling_win_prob;
+
+      document.getElementById('bat_name').textContent  = data.batting_team;
+      document.getElementById('bowl_name').textContent = data.bowling_team;
+      document.getElementById('bat_pct').textContent   = batProb + '%';
+      document.getElementById('bowl_pct').textContent  = bowlProb + '%';
+      document.getElementById('bar_bat').style.width   = batProb + '%';
+      document.getElementById('bar_bowl').style.width  = bowlProb + '%';
+
+      const badge = document.getElementById('winner_badge');
+      if (batProb >= 60) {
+        badge.textContent  = data.batting_team + ' are favourites to win';
+        badge.className    = 'winner-badge badge-batting';
+      } else if (bowlProb >= 60) {
+        badge.textContent  = data.bowling_team + ' are favourites to win';
+        badge.className    = 'winner-badge badge-bowling';
+      } else {
+        badge.textContent  = 'Too close to call — anyone\'s game!';
+        badge.className    = 'winner-badge badge-neutral';
+      }
+
+      document.getElementById('result-card').style.display = 'block';
+      document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    } catch(e) {
+      err.textContent = 'Error: ' + e.message;
+      err.style.display = 'block';
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Predict Win Probability';
+  }
+</script>
+</body>
+</html>
